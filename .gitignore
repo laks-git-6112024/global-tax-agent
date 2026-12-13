@@ -1,0 +1,20 @@
+# Secret environment variables (never upload API keys)
+.env
+
+# Python virtual environments
+venv/
+.venv/
+env/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Operating system junk files
+.DS_Store
+Thumbs.db

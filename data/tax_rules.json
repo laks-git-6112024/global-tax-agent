@@ -1,0 +1,74 @@
+[
+  {
+    "rule_id": "IN-GST-001",
+    "country": "India",
+    "rule_name": "Mandatory GST Registration Threshold (Services and Goods)",
+    "tax_type": "Goods and Services Tax (GST)",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "All-India aggregate turnover in a financial year (1 April to 31 March) exceeds INR 20 lakh for suppliers of services or mixed goods and services in normal states",
+        "All-India aggregate turnover exceeds INR 10 lakh for suppliers of services in special category states (Manipur, Mizoram, Nagaland, Tripura)",
+        "All-India aggregate turnover exceeds INR 40 lakh for eligible exclusive suppliers of goods in opted-in states (conditional exemption)",
+        "Compulsory registration applies regardless of turnover for specified categories (such as inter-state taxable suppliers of goods, e-commerce operators, or reverse-charge taxpayers)"
+      ]
+    },
+    "filing_deadline": "Apply online on the GSTN common portal within 30 days from the date liability to register arises",
+    "penalty_terms": "unknown",
+    "official_source_url": "https://gstcouncil.gov.in/sites/default/files/e-version-gst-flyers/Registration_under_GST_Law_new.pdf",
+    "last_verified": "2026-12-13"
+  },
+  {
+    "rule_id": "SG-GST-001",
+    "country": "Singapore",
+    "rule_name": "Compulsory GST Registration Threshold",
+    "tax_type": "Goods and Services Tax (GST)",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "Retrospective view: taxable turnover exceeds SGD 1 million at the end of the calendar year",
+        "Prospective view: taxable turnover is reasonably expected to exceed SGD 1 million in the next 12 months"
+      ]
+    },
+    "filing_deadline": "Retrospective view: apply from 1 January to 30 January of the following year; Prospective view: apply within 30 days after the date of forecast",
+    "penalty_terms": "unknown",
+    "official_source_url": "https://www.iras.gov.sg/taxes/goods-services-tax-(gst)/gst-registration-deregistration/do-i-need-to-register-for-gst",
+    "last_verified": "2026-12-13"
+  },
+  {
+    "rule_id": "UK-VAT-001",
+    "country": "United Kingdom",
+    "rule_name": "Mandatory VAT Registration Threshold",
+    "tax_type": "Value Added Tax (VAT)",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "Total taxable turnover for the last 12 months exceeds GBP 90,000",
+        "Total taxable turnover is expected to exceed GBP 90,000 in the next 30 days",
+        "Business is based outside the UK and supplies goods or services to the UK (mandatory regardless of taxable turnover)"
+      ]
+    },
+    "filing_deadline": "Last 12 months threshold: register within 30 days of the end of the month turnover exceeded GBP 90,000; Next 30 days threshold: register by the end of that 30-day period",
+    "penalty_terms": "Late registration requires paying VAT on sales made since the date registration was required, plus a possible penalty depending on amount owed and lateness",
+    "official_source_url": "https://www.gov.uk/register-for-vat",
+    "last_verified": "2026-12-13"
+  },
+  {
+    "rule_id": "UAE-VAT-001",
+    "country": "United Arab Emirates",
+    "rule_name": "Mandatory VAT Registration Threshold",
+    "tax_type": "Value Added Tax (VAT)",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "UAE-resident business whose total value of taxable supplies and imports exceeds AED 375,000 over the past 12 months",
+        "UAE-resident business expected to exceed AED 375,000 in taxable supplies and imports within the next 30 days",
+        "Non-resident business making taxable supplies in the UAE regardless of value, unless another party in the UAE is responsible for settling the VAT"
+      ]
+    },
+    "filing_deadline": "File a Tax Registration application with the Federal Tax Authority within 30 days of being required to register",
+    "penalty_terms": "unknown",
+    "official_source_url": "https://tax.gov.ae/en/services/vat.registration.aspx",
+    "last_verified": "2026-12-13"
+  }
+]

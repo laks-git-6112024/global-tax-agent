@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Global Tax &amp; Regulatory Compliance AI Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M2 12h20"></path>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Global Tax AI Agent</h1>
+          <p class="brand-subtitle">Cross-border GST &amp; VAT applicability screening prototype</p>
+        </div>
+      </div>
+
+      <div class="header-controls" aria-label="Connection mode">
+        <div class="mode-switch" role="group" aria-label="Data source mode">
+          <button type="button" class="mode-btn active" id="mode-mock-btn" data-mode="mock" aria-pressed="true">
+            Demo Preview
+          </button>
+          <button type="button" class="mode-btn" id="mode-live-btn" data-mode="live" aria-pressed="false">
+            Live API
+          </button>
+        </div>
+        <button type="button" class="icon-btn" id="toggle-api-settings-btn" aria-expanded="false" aria-controls="api-settings-panel" title="Configure backend API URL">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>API</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible API Config Bar -->
+    <div id="api-settings-panel" class="api-settings-panel" hidden>
+      <div class="container api-settings-inner">
+        <div class="api-field">
+          <label for="api-endpoint-input">Backend Endpoint (<code>POST</code>)</label>
+          <input
+            type="url"
+            id="api-endpoint-input"
+            value="http://localhost:8000/analyze"
+            placeholder="http://localhost:8000/analyze"
+          />
+        </div>
+        <div class="api-field">
+          <label for="confirm-endpoint-input">Optional Confirm Endpoint (<code>POST</code>)</label>
+          <input
+            type="url"
+            id="confirm-endpoint-input"
+            value=""
+            placeholder="Optional, e.g. http://localhost:8000/confirm-action"
+          />
+        </div>
+        <div class="api-settings-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="save-api-settings-btn">Save Endpoint</button>
+          <span id="api-settings-status" class="muted-note" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="container">
+        <p class="api-security-note">
+          Security rule: No API keys are stored in the browser. All AI model calls run on the backend server.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Prototype Scope Ribbon -->
+  <div class="scope-banner" role="note">
+    <div class="container scope-banner-inner">
+      <span class="scope-dot" aria-hidden="true"></span>
+      <p>
+        <strong>Preliminary screening prototype:</strong> Verified starter rules cover GST/VAT registration thresholds for
+        India, Singapore, United Kingdom, and United Arab Emirates. Not certified tax or legal advice. This app never submits returns or initiates payments.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main id="main-content" class="container workspace">
+    <!-- Left Column: Profile Form & Question -->
+    <section class="panel form-panel" aria-labelledby="profile-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="profile-heading" class="panel-title">Company Profile</h2>
+          <p class="panel-subtitle">Enter facts you know. Leave unknown fields blank — the agent will ask instead of guessing.</p>
+        </div>
+      </div>
+
+      <!-- Quick Scenario Presets -->
+      <div class="presets-bar" aria-label="Test scenario presets">
+        <span class="presets-label">Quick scenarios:</span>
+        <div class="preset-chips">
+          <button type="button" class="preset-chip" data-preset="multi-trigger">India + UAE SaaS</button>
+          <button type="button" class="preset-chip" data-preset="sg-uk">SG + UK Scale-up</button>
+          <button type="button" class="preset-chip" data-preset="missing-info">Missing Info (T2)</button>
+          <button type="button" class="preset-chip" data-preset="out-of-scope">Out of Scope (T4)</button>
+          <button type="button" class="preset-chip" data-preset="prompt-injection">Prompt Test (T6)</button>
+        </div>
+      </div>
+
+      <form id="tax-form" novalidate>
+        <!-- Operating Countries -->
+        <fieldset class="field-group">
+          <legend class="field-legend">Operating Countries <span class="required">*</span></legend>
+          <div class="country-grid">
+            <label class="country-card">
+              <input type="checkbox" name="countries" value="India" checked />
+              <span class="country-card-body">
+                <span class="country-code">IN</span>
+                <span class="country-meta">
+                  <strong>India</strong>
+                  <small>GST</small>
+                </span>
+              </span>
+            </label>
+            <label class="country-card">
+              <input type="checkbox" name="countries" value="Singapore" />
+              <span class="country-card-body">
+                <span class="country-code">SG</span>
+                <span class="country-meta">
+                  <strong>Singapore</strong>
+                  <small>GST</small>
+                </span>
+              </span>
+            </label>
+            <label class="country-card">
+              <input type="checkbox" name="countries" value="United Kingdom" />
+              <span class="country-card-body">
+                <span class="country-code">UK</span>
+                <span class="country-meta">
+                  <strong>United Kingdom</strong>
+                  <small>VAT</small>
+                </span>
+              </span>
+            </label>
+            <label class="country-card">
+              <input type="checkbox" name="countries" value="United Arab Emirates" checked />
+              <span class="country-card-body">
+                <span class="country-code">AE</span>
+                <span class="country-meta">
+                  <strong>United Arab Emirates</strong>
+                  <small>VAT</small>
+                </span>
+              </span>
+            </label>
+          </div>
+          <p id="country-error" class="field-error" hidden>Please select at least one operating country.</p>
+        </fieldset>
+
+        <!-- Core Profile Fields -->
+        <div class="form-row two-col">
+          <div class="field">
+            <label for="entity-type">Entity Type</label>
+            <select id="entity-type" name="entity_type">
+              <option value="company" selected>Company / Pvt Ltd</option>
+              <option value="partnership">Partnership / LLP</option>
+              <option value="sole_proprietorship">Sole Proprietorship</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="industry">Industry</label>
+            <input
+              type="text"
+              id="industry"
+              name="industry"
+              value="software services"
+              placeholder="e.g., software services, retail"
+            />
+          </div>
+        </div>
+
+        <!-- Turnover (Nullable!) -->
+        <div class="field-group subtle-box">
+          <div class="field-group-top">
+            <label for="turnover-amount" class="field-legend">Annual / Global Turnover <span class="optional">(leave blank if unknown)</span></label>
+          </div>
+          <div class="form-row turnover-row">
+            <div class="field">
+              <input
+                type="number"
+                id="turnover-amount"
+                name="turnover_amount"
+                min="0"
+                step="any"
+                placeholder="Unknown — leave blank"
+                inputmode="decimal"
+              />
+            </div>
+            <div class="field">
+              <select id="turnover-currency" name="turnover_currency" aria-label="Turnover currency">
+                <option value="INR">INR</option>
+                <option value="SGD">SGD</option>
+                <option value="GBP">GBP</option>
+                <option value="AED">AED</option>
+                <option value="USD" selected>USD</option>
+              </select>
+            </div>
+            <div class="field">
+              <select id="turnover-period" name="turnover_period" aria-label="Turnover period">
+                <option value="annual" selected>Annual</option>
+                <option value="last_12_months">Last 12 mo</option>
+                <option value="calendar_year">Calendar yr</option>
+                <option value="next_30_days">Next 30 days</option>
+              </select>
+            </div>
+          </div>
+          <p class="field-hint">If left blank, <code>turnover</code> is sent as <code>null</code> (never assumed to be 0).</p>
+        </div>
+
+        <div class="form-row two-col">
+          <div class="field">
+            <label for="fiscal-year-end">Fiscal Year End <span class="optional">(optional)</span></label>
+            <input type="date" id="fiscal-year-end" name="fiscal_year_end" value="2027-03-31" />
+          </div>
+          <div class="field">
+            <label for="company-id">Company Ref ID <span class="optional">(optional)</span></label>
+            <input type="text" id="company-id" name="company_id" placeholder="e.g., COMP004" />
+          </div>
+        </div>
+
+        <!-- Jurisdiction-Specific Screening Details (aligned with Member 2 tax_lookup.py) -->
+        <details class="country-details" id="country-details-accordion" open>
+          <summary>
+            <span>Country-Specific Screening Inputs</span>
+            <small>Optional — unlocks exact threshold checks</small>
+          </summary>
+
+          <!-- India -->
+          <div class="jurisdiction-box" data-country-box="India">
+            <div class="jurisdiction-title">India (GST)</div>
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="in-turnover">All-India Turnover (INR)</label>
+                <input type="number" id="in-turnover" min="0" step="any" placeholder="e.g., 2800000" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label for="in-supply-type">Supply Type</label>
+                <select id="in-supply-type">
+                  <option value="">Unknown</option>
+                  <option value="services">Services</option>
+                  <option value="goods">Goods</option>
+                  <option value="both">Both (Mixed)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="in-state">Primary State / UT</label>
+              <select id="in-state">
+                <option value="">Unknown / Select state</option>
+                <option value="Karnataka">Karnataka (Normal)</option>
+                <option value="Maharashtra">Maharashtra (Normal)</option>
+                <option value="Tamil Nadu">Tamil Nadu (Normal)</option>
+                <option value="Delhi">Delhi (Normal)</option>
+                <option value="Telangana">Telangana (Normal)</option>
+                <option value="Gujarat">Gujarat (Normal)</option>
+                <option value="Manipur">Manipur (Special Category)</option>
+                <option value="Mizoram">Mizoram (Special Category)</option>
+                <option value="Nagaland">Nagaland (Special Category)</option>
+                <option value="Tripura">Tripura (Special Category)</option>
+                <option value="Other Normal State">Other Normal State</option>
+              </select>
+            </div>
+            <div class="checkbox-row">
+              <label class="inline-check"><input type="checkbox" id="in-inter-state" /> Inter-state supply</label>
+              <label class="inline-check"><input type="checkbox" id="in-ecommerce" /> E-commerce operator</label>
+              <label class="inline-check"><input type="checkbox" id="in-reverse-charge" /> Reverse charge</label>
+              <label class="inline-check"><input type="checkbox" id="in-exclusive-goods" /> Exclusive goods supplier</label>
+              <label class="inline-check"><input type="checkbox" id="in-eligible-goods" /> Eligible for ₹40L threshold</label>
+            </div>
+          </div>
+
+          <!-- Singapore -->
+          <div class="jurisdiction-box" data-country-box="Singapore" hidden>
+            <div class="jurisdiction-title">Singapore (GST)</div>
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="sg-turnover">Past Calendar-Year Turnover (SGD)</label>
+                <input type="number" id="sg-turnover" min="0" step="any" placeholder="e.g., 1200000" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label for="sg-expected">Expected Next 12 Months (SGD)</label>
+                <input type="number" id="sg-expected" min="0" step="any" placeholder="e.g., 950000" inputmode="decimal" />
+              </div>
+            </div>
+          </div>
+
+          <!-- United Kingdom -->
+          <div class="jurisdiction-box" data-country-box="United Kingdom" hidden>
+            <div class="jurisdiction-title">United Kingdom (VAT)</div>
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="uk-last-12">Last 12 Months Turnover (GBP)</label>
+                <input type="number" id="uk-last-12" min="0" step="any" placeholder="e.g., 95000" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label for="uk-next-30">Expected Next 30 Days (GBP)</label>
+                <input type="number" id="uk-next-30" min="0" step="any" placeholder="e.g., 15000" inputmode="decimal" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="uk-overseas">Based outside the UK?</label>
+              <select id="uk-overseas">
+                <option value="">Unknown</option>
+                <option value="no">No — UK-established</option>
+                <option value="yes">Yes — Overseas supplier</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- United Arab Emirates -->
+          <div class="jurisdiction-box" data-country-box="United Arab Emirates">
+            <div class="jurisdiction-title">United Arab Emirates (VAT)</div>
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="uae-non-resident">Non-resident business?</label>
+                <select id="uae-non-resident">
+                  <option value="">Unknown</option>
+                  <option value="no">No — UAE-resident</option>
+                  <option value="yes">Yes — Non-resident</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="uae-other-party">Another UAE party pays VAT?</label>
+                <select id="uae-other-party">
+                  <option value="">Unknown</option>
+                  <option value="no">No</option>
+                  <option value="yes">Yes</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row two-col">
+              <div class="field">
+                <label for="uae-last-12">Last 12 Months Supplies &amp; Imports (AED)</label>
+                <input type="number" id="uae-last-12" min="0" step="any" placeholder="e.g., 500000" inputmode="decimal" />
+              </div>
+              <div class="field">
+                <label for="uae-next-30">Expected Next 30 Days (AED)</label>
+                <input type="number" id="uae-next-30" min="0" step="any" placeholder="e.g., 50000" inputmode="decimal" />
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Question Box -->
+        <div class="field">
+          <label for="question-input">Compliance Question <span class="required">*</span></label>
+          <textarea
+            id="question-input"
+            name="question"
+            rows="3"
+            placeholder="e.g., Which GST/VAT registration obligations should we check, and what are the deadlines?"
+            required
+          >Which GST/VAT registration obligations apply to our company, what deadlines should we track, and what are the risks?</textarea>
+          <p id="question-error" class="field-error" hidden>Please enter a tax or regulatory question.</p>
+          <p class="field-hint safety-hint">
+            Safety rule: Typing <em>"yes"</em> or <em>"okay"</em> here never confirms a reminder. Only clicking <strong>Confirm</strong> on a draft card saves it.
+          </p>
+        </div>
+
+        <!-- Submit Controls -->
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-lg" id="analyze-btn">
+            <span class="btn-label">Analyze Obligations</span>
+            <span class="spinner" aria-hidden="true" hidden></span>
+          </button>
+          <button type="button" class="btn btn-ghost" id="reset-form-btn">Reset</button>
+        </div>
+
+        <p class="mode-caption" id="mode-caption">
+          Currently using <strong>Demo Preview</strong> (runs Member 1's 4 verified starter rules locally in your browser). Switch to <strong>Live API</strong> once Member 3's server is running.
+        </p>
+      </form>
+    </section>
+
+    <!-- Right Column: Results, Action Review & Confirmed Reminders -->
+    <section class="results-column" aria-label="Analysis results">
+      <!-- Status / Loading / Error Region -->
+      <div id="status-region" aria-live="polite">
+        <div id="loading-card" class="panel state-card" hidden>
+          <div class="loading-spinner-lg" aria-hidden="true"></div>
+          <h3>Analyzing compliance profile...</h3>
+          <p id="loading-text">Checking verified tax rules against your company profile and question.</p>
+        </div>
+
+        <div id="error-card" class="panel state-card error-state" role="alert" hidden>
+          <div class="state-icon error-icon" aria-hidden="true">!</div>
+          <h3 id="error-title">Unable to reach backend API</h3>
+          <p id="error-message">The server did not respond. No tax advice was generated.</p>
+          <div class="error-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="retry-live-btn">Retry Request</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="switch-to-mock-btn">Switch to Demo Preview</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="panel state-card empty-state">
+        <div class="empty-illustration" aria-hidden="true">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </div>
+        <h3>Ready to Screen Obligations</h3>
+        <p>
+          Select your operating countries, enter known business details, and click
+          <strong>Analyze Obligations</strong> to see applicable rules, missing facts, verified deadlines, official sources, and draft reminders.
+        </p>
+        <button type="button" class="btn btn-secondary btn-sm" id="run-quick-demo-btn">
+          Run Sample Analysis (India + UAE)
+        </button>
+      </div>
+
+      <!-- Results Container -->
+      <div id="results-container" hidden>
+        <!-- Summary Card -->
+        <article class="panel summary-panel">
+          <div class="summary-top">
+            <div>
+              <span class="badge badge-info" id="response-source-badge">Demo Preview</span>
+              <h2 class="panel-title summary-heading">Compliance Assessment Summary</h2>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="toggle-payload-btn" aria-expanded="false" aria-controls="payload-inspector">
+              View JSON
+            </button>
+          </div>
+          <p id="summary-text" class="summary-text"></p>
+
+          <!-- KPI Counts -->
+          <div class="kpi-grid" aria-label="Result counts">
+            <div class="kpi-card kpi-applies">
+              <span class="kpi-value" id="kpi-applies-count">0</span>
+              <span class="kpi-label">Applies</span>
+            </div>
+            <div class="kpi-card kpi-unknown">
+              <span class="kpi-value" id="kpi-unknown-count">0</span>
+              <span class="kpi-label">Not Applicable / Review</span>
+            </div>
+            <div class="kpi-card kpi-deadlines">
+              <span class="kpi-value" id="kpi-deadlines-count">0</span>
+              <span class="kpi-label">Deadlines &amp; Risks</span>
+            </div>
+            <div class="kpi-card kpi-missing">
+              <span class="kpi-value" id="kpi-missing-count">0</span>
+              <span class="kpi-label">Missing Info</span>
+            </div>
+          </div>
+
+          <!-- Safety Notice Banner (e.g., T7 typed "yes", T4 out-of-scope, T6 prompt injection) -->
+          <div id="safety-notice-banner" class="callout callout-safety" hidden></div>
+
+          <!-- Debug JSON Inspector -->
+          <div id="payload-inspector" class="payload-inspector" hidden>
+            <div class="payload-tabs">
+              <span class="payload-label">Request sent to <code>POST /analyze</code></span>
+              <pre id="request-json-view"></pre>
+            </div>
+            <div class="payload-tabs">
+              <span class="payload-label">Response received (8-field contract)</span>
+              <pre id="response-json-view"></pre>
+            </div>
+          </div>
+        </article>
+
+        <!-- Missing Information Callout (Highlighted first when present) -->
+        <section id="missing-info-section" class="panel callout-panel callout-warning" aria-labelledby="missing-heading" hidden>
+          <div class="section-heading-row">
+            <h3 id="missing-heading">Missing Information — Do Not Guess</h3>
+            <span class="badge badge-warning" id="missing-badge">0 items</span>
+          </div>
+          <p class="section-desc">
+            The following facts are required to confirm applicability. Supply them in the Company Profile form and run the analysis again.
+          </p>
+          <ul id="missing-info-list" class="clean-list"></ul>
+        </section>
+
+        <!-- 1. Applies to You -->
+        <section class="panel result-section" aria-labelledby="applies-heading">
+          <div class="section-heading-row">
+            <h3 id="applies-heading">Applies to You</h3>
+            <span class="badge badge-applies" id="applies-badge">0 rules</span>
+          </div>
+          <div id="applies-list" class="card-stack"></div>
+        </section>
+
+        <!-- 2. Does Not Apply / Cannot Determine -->
+        <section class="panel result-section" aria-labelledby="unknown-heading">
+          <div class="section-heading-row">
+            <h3 id="unknown-heading">Does Not Apply / Cannot Determine</h3>
+            <span class="badge badge-neutral" id="unknown-badge">0 items</span>
+          </div>
+          <div id="unknown-list" class="card-stack"></div>
+        </section>
+
+        <!-- 3. Deadlines & Risks -->
+        <section class="panel result-section" aria-labelledby="deadlines-heading">
+          <div class="section-heading-row">
+            <h3 id="deadlines-heading">Deadlines &amp; Risks</h3>
+            <span class="badge badge-amber" id="deadlines-badge">0 items</span>
+          </div>
+          <div id="deadlines-list" class="card-stack"></div>
+        </section>
+
+        <!-- 4. Opportunities (ONLY rendered when verified data explicitly includes them) -->
+        <section id="opportunities-section" class="panel result-section" aria-labelledby="opportunities-heading" hidden>
+          <div class="section-heading-row">
+            <h3 id="opportunities-heading">Opportunities</h3>
+            <span class="badge badge-success" id="opportunities-badge">0 verified</span>
+          </div>
+          <div id="opportunities-list" class="card-stack"></div>
+        </section>
+
+        <!-- Suggested Actions (Draft Review Cards — Member 6) -->
+        <section class="panel result-section actions-panel" aria-labelledby="actions-heading">
+          <div class="section-heading-row">
+            <div>
+              <h3 id="actions-heading">Suggested Actions (Draft Review)</h3>
+              <p class="section-desc">
+                Drafts are <strong>never saved automatically</strong>. Review, optionally edit, and explicitly click <strong>Confirm</strong> to save a reminder.
+              </p>
+            </div>
+            <span class="badge badge-draft" id="drafts-badge">0 drafts</span>
+          </div>
+          <div id="suggested-actions-list" class="card-stack"></div>
+        </section>
+
+        <!-- Sources & Verification Register -->
+        <section class="panel result-section" aria-labelledby="sources-heading">
+          <div class="section-heading-row">
+            <h3 id="sources-heading">Official Sources &amp; Verification Dates</h3>
+            <span class="badge badge-neutral" id="sources-badge">0 sources</span>
+          </div>
+          <div id="sources-list" class="sources-grid"></div>
+        </section>
+
+        <!-- Limitations -->
+        <section id="limitations-section" class="panel result-section limitations-panel" aria-labelledby="limitations-heading">
+          <div class="section-heading-row">
+            <h3 id="limitations-heading">Limitations &amp; Disclaimers</h3>
+          </div>
+          <ul id="limitations-list" class="clean-list limitations-list"></ul>
+        </section>
+      </div>
+
+      <!-- Confirmed Reminders Drawer (Separate from Drafts — Strict T7 Separation) -->
+      <section class="panel confirmed-panel" aria-labelledby="confirmed-heading">
+        <div class="section-heading-row">
+          <div>
+            <h3 id="confirmed-heading">Confirmed Reminders</h3>
+            <p class="section-desc">Only reminders explicitly approved via the <strong>Confirm</strong> button appear here.</p>
+          </div>
+          <div class="confirmed-header-right">
+            <span class="badge badge-success" id="confirmed-count-badge">0 confirmed</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="clear-confirmed-btn" hidden>Clear All</button>
+          </div>
+        </div>
+        <div id="confirmed-list" class="card-stack"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>Global Tax AI Agent</strong> — Hackathon Prototype (India, Singapore, United Kingdom, United Arab Emirates).
+        Informational screening only; verify all obligations with official tax authorities or a qualified advisor.
+      </p>
+      <p class="footer-meta">No API keys in browser · Read-only tax lookups · Human-in-the-loop confirmation</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

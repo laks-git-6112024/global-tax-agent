@@ -1,0 +1,12 @@
+{
+    "company_id": "COMP004",
+    "country": "UAE",
+    "entity_type": "company",
+    "industry": "IT",
+    "currency": "AED",
+    "annual_turnover": 500000,
+    "last_12_months": 500000,
+    "next_30_days": 50000,
+    "non_resident": "no",
+    "other_party_responsible": "no"
+}

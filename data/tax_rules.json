@@ -70,5 +70,72 @@
     "penalty_terms": "unknown",
     "official_source_url": "https://tax.gov.ae/en/services/vat.registration.aspx",
     "last_verified": "2026-12-13"
+  },
+  {
+    "rule_id": "IN-CIT-001",
+    "country": "India",
+    "rule_name": "Corporate Income Tax Return Filing (Form ITR-6)",
+    "tax_type": "Corporate Income Tax",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "Applies to domestic companies other than those claiming exemption under Section 11",
+        "Domestic corporate rates: 22% (Section 115BAA via Form 10-IC), 25% (eligible turnover up to INR 400 crore or Section 115BA), 15% (eligible new manufacturing under Section 115BAB), or 30% (other domestic companies, excluding surcharge and cess)"
+      ]
+    },
+    "filing_deadline": "31 October following the financial year for audit cases; 30 November for transfer pricing cases (tax audit report due 1 month prior)",
+    "penalty_terms": "unknown",
+    "official_source_url": "https://www.incometax.gov.in/iec/foportal/help/company/return-applicable",
+    "last_verified": "2026-12-19"
+  },
+  {
+    "rule_id": "SG-CIT-001",
+    "country": "Singapore",
+    "rule_name": "Annual Corporate Income Tax Return Filing",
+    "tax_type": "Corporate Income Tax",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "All Singapore companies (including loss-making companies) must e-File Form C-S, Form C-S (Lite), Form C, or Form for Dormant Company via mytax.iras.gov.sg",
+        "Prevailing Corporate Income Tax rate is 17%"
+      ]
+    },
+    "filing_deadline": "30 November each Year of Assessment",
+    "penalty_terms": "Composition amount up to SGD 5,000 per offence, estimated Notice of Assessment (payable within 1 month), Section 65B(3) notice to company directors, or court summons",
+    "official_source_url": "https://www.iras.gov.sg/taxes/corporate-income-tax/basics-of-corporate-income-tax/corporate-income-tax-filing-season-2026",
+    "last_verified": "2026-12-19"
+  },
+  {
+    "rule_id": "UK-CT-001",
+    "country": "United Kingdom",
+    "rule_name": "Company Tax Return Filing and Corporation Tax Payment",
+    "tax_type": "Corporate Income Tax",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "Applies to limited companies and organisations liable for UK Corporation Tax"
+      ]
+    },
+    "filing_deadline": "Company Tax Return due 12 months after the end of the accounting period; Corporation Tax payment usually due 9 months and 1 day after the end of the accounting period",
+    "penalty_terms": "Late filing of a Company Tax Return incurs a statutory penalty from HMRC",
+    "official_source_url": "https://www.gov.uk/company-tax-returns",
+    "last_verified": "2026-12-19"
+  },
+  {
+    "rule_id": "UAE-CT-001",
+    "country": "United Arab Emirates",
+    "rule_name": "Annual Corporate Tax Return Filing and Settlement",
+    "tax_type": "Corporate Income Tax",
+    "applicability": {
+      "entity_type": "company",
+      "conditions": [
+        "Applies to taxable persons subject to UAE Corporate Tax",
+        "Taxable income exceeding AED 375,000 is subject to Corporate Tax at 9%"
+      ]
+    },
+    "filing_deadline": "Submit Corporate Tax Return and settle Corporate Tax payable within 9 months from the end of the relevant Tax Period",
+    "penalty_terms": "unknown",
+    "official_source_url": "https://tax.gov.ae/datafolder/Files/Guides/CT/CT-Returns-EN-11-11-2024.pdf",
+    "last_verified": "2026-12-19"
   }
 ]

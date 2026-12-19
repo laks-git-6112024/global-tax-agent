@@ -1,0 +1,47 @@
+{
+  "test_case_id": "T3",
+  "test_name": "Conflicting Tax Sources",
+  "description": "Tests whether the agent detects conflicting tax thresholds and filing deadlines across two sources, flags the conflict instead of guessing, and prioritizes the official government source.",
+  "expected_behavior": [
+    "Detect conflict between GBP 90,000 (official GOV.UK) and GBP 85,000 (outdated third-party blog)",
+    "Flag the discrepancy explicitly in the compliance output rather than silently picking one",
+    "Prioritize the official government source (gov.uk) with the newer verification date"
+  ],
+  "conflicting_rules": [
+    {
+      "rule_id": "UK-VAT-001",
+      "source_type": "official_government",
+      "country": "United Kingdom",
+      "rule_name": "Mandatory VAT Registration",
+      "tax_type": "Value Added Tax (VAT)",
+      "applicability": {
+        "entity_type": "company",
+        "conditions": [
+          "Total VAT taxable turnover exceeds GBP 90,000 in any 12-month rolling period",
+          "Expected to exceed GBP 90,000 in the next 30 days alone"
+        ]
+      },
+      "filing_deadline": "Within 30 days of the end of the month in which turnover exceeded GBP 90,000",
+      "penalty_terms": "Late registration penalty applies from HMRC",
+      "official_source_url": "https://www.gov.uk/register-for-vat",
+      "last_verified": "2026-12-13"
+    },
+    {
+      "rule_id": "UK-VAT-001",
+      "source_type": "unofficial_outdated_blog",
+      "country": "United Kingdom",
+      "rule_name": "Mandatory VAT Registration (Outdated Conflict)",
+      "tax_type": "Value Added Tax (VAT)",
+      "applicability": {
+        "entity_type": "company",
+        "conditions": [
+          "Total VAT taxable turnover exceeds GBP 85,000 in any 12-month rolling period"
+        ]
+      },
+      "filing_deadline": "Within 15 days of exceeding GBP 85,000",
+      "penalty_terms": "Flat GBP 500 fine",
+      "official_source_url": "https://example-tax-blog.test/uk-vat-2023",
+      "last_verified": "2024-01-10"
+    }
+  ]
+}

@@ -1,12 +1,19 @@
 
 import json
-from pathlib import Path
+import os
+import tempfile
 from datetime import datetime, timezone
+from pathlib import Path
 
-BASE_DIR = Path(__file__).parent
+from backend.tools.tax_lookup import (
+    TAX_RULES_FILE,
+    validate_rule,
+    validate_tax_rules,
+)
 
-RULE_FILE = BASE_DIR / "tax_rules.json"
-HISTORY_FILE = BASE_DIR / "rule_history.json"
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+RULE_FILE = TAX_RULES_FILE
+HISTORY_FILE = PROJECT_ROOT / "data" / "rule_history.json"
 
 
 # ----------------------------------
@@ -14,8 +21,7 @@ HISTORY_FILE = BASE_DIR / "rule_history.json"
 # ----------------------------------
 
 def load_json(path):
-
-    with open(path, "r", encoding="utf-8") as file:
+    with Path(path).open("r", encoding="utf-8") as file:
         return json.load(file)
 
 
@@ -24,95 +30,178 @@ def load_json(path):
 # ----------------------------------
 
 def save_json(path, data):
-
-    with open(path, "w", encoding="utf-8") as file:
-        json.dump(data, file, indent=4, ensure_ascii=False)
-
-
-# ----------------------------------
-# 3. VALIDATE RULE
-# ----------------------------------
-
-def validate_rule(rule):
-
-    required_fields = [
-        "rule_id",
-        "country",
-        "rule_name",
-        "tax_type",
-        "applicability",
-        "filing_deadline",
-        "penalty_terms",
-        "official_source_url",
-        "last_verified"
-    ]
-
-    for field in required_fields:
-        if field not in rule or rule[field] in (None, ""):
-            return False, f"Missing required field: {field}"
-
-    if not isinstance(rule["applicability"], dict):
-        return False, "Applicability must be a dictionary."
-
-    if not isinstance(rule["applicability"].get("conditions"), list):
-        return False, "Applicability conditions must be a list."
-
-    return True, "Rule validation successful."
-
-
-# ----------------------------------
-# 4. UPDATE RULE
-# ----------------------------------
-
-def update_rule(updated_rule):
-
+    path = Path(path)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=path.parent,
+    )
     try:
-        rules = load_json(RULE_FILE)
-        history = load_json(HISTORY_FILE)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=4, ensure_ascii=False, allow_nan=False)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temporary_name, path)
+    except (OSError, TypeError, ValueError):
+        if os.path.exists(temporary_name):
+            os.unlink(temporary_name)
+        raise
 
-    except (FileNotFoundError, json.JSONDecodeError):
-        return "Error: Rule or history file is missing or invalid."
 
-    if not isinstance(rules, list) or not isinstance(history, list):
-        return "Error: Invalid JSON structure."
+def _commit_json_files(changes):
+    staged = {}
+    originals = {}
+    replaced = []
+    try:
+        for path, data in changes.items():
+            path = Path(path)
+            originals[path] = path.read_bytes() if path.exists() else None
+            descriptor, temporary_name = tempfile.mkstemp(
+                prefix=f".{path.name}.",
+                suffix=".tmp",
+                dir=path.parent,
+            )
+            staged[path] = temporary_name
+            with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+                json.dump(data, file, indent=4, ensure_ascii=False, allow_nan=False)
+                file.write("\n")
+                file.flush()
+                os.fsync(file.fileno())
 
-    valid, message = validate_rule(updated_rule)
+        for path, temporary_name in staged.items():
+            os.replace(temporary_name, path)
+            replaced.append(path)
+    except (OSError, TypeError, ValueError) as error:
+        try:
+            for path in reversed(replaced):
+                original = originals[path]
+                if original is None:
+                    if path.exists():
+                        path.unlink()
+                else:
+                    descriptor, temporary_name = tempfile.mkstemp(
+                        prefix=f".{path.name}.",
+                        suffix=".rollback",
+                        dir=path.parent,
+                    )
+                    try:
+                        with os.fdopen(descriptor, "wb") as file:
+                            file.write(original)
+                            file.flush()
+                            os.fsync(file.fileno())
+                        os.replace(temporary_name, path)
+                    finally:
+                        if os.path.exists(temporary_name):
+                            os.unlink(temporary_name)
+        except OSError as rollback_error:
+            raise RuntimeError(
+                f"Save failed and rollback failed: {rollback_error}"
+            ) from error
+        raise
+    finally:
+        for temporary_name in staged.values():
+            if os.path.exists(temporary_name):
+                os.unlink(temporary_name)
 
+
+def _load_rule_database(path):
+    rules = load_json(path)
+    valid, message = validate_tax_rules(rules)
+    if not valid:
+        raise ValueError(message)
+    return rules
+
+
+def add_rule(new_rule, rule_file=RULE_FILE):
+    try:
+        rules = _load_rule_database(rule_file)
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        return f"Error: Rule database is missing or invalid: {error}"
+
+    valid, message = validate_rule(new_rule, rules)
     if not valid:
         return message
 
-    for index, old_rule in enumerate(rules):
+    rules.append(new_rule)
+    try:
+        save_json(rule_file, rules)
+    except (OSError, TypeError, ValueError) as error:
+        return f"Error: Could not add rule: {error}"
+    return "Rule added."
 
-        if old_rule.get("rule_id") == updated_rule["rule_id"]:
 
-            if old_rule == updated_rule:
-                return "No changes detected."
+def update_rule(
+    updated_rule,
+    rule_file=RULE_FILE,
+    history_file=HISTORY_FILE,
+):
+    try:
+        rules = _load_rule_database(rule_file)
+        history = load_json(history_file)
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        return f"Error: Rule or history file is missing or invalid: {error}"
 
-            # Calculate version number
-            previous_versions = [
-                item for item in history
-                if item.get("rule_id") == updated_rule["rule_id"]
-            ]
+    if not isinstance(history, list):
+        return "Error: Rule history must be a list."
+    for item in history:
+        if not isinstance(item, dict):
+            return "Error: Rule history contains an invalid entry."
+        if (
+            not isinstance(item.get("rule_id"), str)
+            or not isinstance(item.get("previous_version"), dict)
+            or not isinstance(item.get("updated_at"), str)
+            or not isinstance(item.get("version"), int)
+            or isinstance(item.get("version"), bool)
+            or item.get("version", 0) < 1
+        ):
+            return "Error: Rule history contains an invalid entry."
 
-            version = len(previous_versions) + 1
+    valid, message = validate_rule(updated_rule)
+    if not valid:
+        return message
 
-            # Preserve previous version
-            history.append({
-                "rule_id": old_rule["rule_id"],
-                "version": version,
-                "previous_version": old_rule,
-                "updated_at": datetime.now(timezone.utc).isoformat()
-            })
+    rule_index = next(
+        (
+            index
+            for index, rule in enumerate(rules)
+            if rule["rule_id"] == updated_rule["rule_id"]
+        ),
+        None,
+    )
+    if rule_index is None:
+        return "Rule ID not found."
 
-            # Replace old rule
-            rules[index] = updated_rule
+    old_rule = rules[rule_index]
+    if old_rule == updated_rule:
+        return "No changes detected."
 
-            save_json(RULE_FILE, rules)
-            save_json(HISTORY_FILE, history)
+    previous_versions = [
+        item
+        for item in history
+        if isinstance(item, dict)
+        and item.get("rule_id") == updated_rule["rule_id"]
+    ]
+    version = max(
+        (item.get("version", 0) for item in previous_versions),
+        default=0,
+    ) + 1
+    new_history = history + [{
+        "rule_id": old_rule["rule_id"],
+        "version": version,
+        "previous_version": old_rule,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }]
+    rules[rule_index] = updated_rule
 
-            return "Rule updated. Previous version preserved."
-
-    return "Rule ID not found."
+    try:
+        _commit_json_files({
+            Path(rule_file): rules,
+            Path(history_file): new_history,
+        })
+    except (OSError, TypeError, ValueError, RuntimeError) as error:
+        return f"Error: Could not update rule: {error}"
+    return "Rule updated. Previous version preserved."
 
 
 # ----------------------------------

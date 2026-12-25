@@ -6,7 +6,7 @@ from pathlib import Path
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
 
-from tax_lookup import process_company
+from backend.tools.tax_lookup import process_company
 
 def run_tax_agent(company):
 

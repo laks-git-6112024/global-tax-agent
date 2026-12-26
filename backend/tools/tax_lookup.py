@@ -1,17 +1,138 @@
 
 import json
+import math
+import operator
 from pathlib import Path
 
 
-# ----------------------------------
-# 1. LOAD TAX RULES
-# ----------------------------------
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+TAX_RULES_FILE = PROJECT_ROOT / "data" / "tax_rules.json"
+SUPPORTED_OPERATORS = {
+    "greater_than": operator.gt,
+    "less_than": operator.lt,
+    "equal_to": operator.eq,
+    "greater_than_or_equal": operator.ge,
+    "less_than_or_equal": operator.le,
+    "not_equal_to": operator.ne,
+}
+REQUIRED_RULE_FIELDS = (
+    "rule_id",
+    "country",
+    "rule_name",
+    "tax_type",
+    "applicability",
+    "filing_deadline",
+    "penalty_terms",
+    "official_source_url",
+    "last_verified",
+)
 
-def load_tax_rules():
-    file_path = Path(__file__).parent / "tax_rules.json"
 
-    with open(file_path, "r", encoding="utf-8") as file:
-        return json.load(file)
+def _is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _validate_condition(condition, index):
+    if isinstance(condition, str) and condition.strip():
+        return True, ""
+    if not isinstance(condition, dict):
+        return False, f"Condition {index} must be a non-empty string or object."
+
+    field = condition.get("field")
+    if not isinstance(field, str) or not field.strip():
+        return False, f"Condition {index} requires a non-empty field."
+
+    condition_operator = condition.get("operator")
+    if (
+        not isinstance(condition_operator, str)
+        or condition_operator not in SUPPORTED_OPERATORS
+    ):
+        return False, (
+            f"Condition {index} has unsupported operator "
+            f"{condition_operator!r}."
+        )
+
+    value = condition.get("value")
+    if isinstance(value, float) and not math.isfinite(value):
+        return False, f"Condition {index} value must be finite."
+    if value is None or not isinstance(value, (str, int, float, bool)):
+        return False, f"Condition {index} value must be a scalar."
+
+    data_type = condition.get("data_type")
+    if data_type is not None:
+        type_matches = {
+            "number": _is_number(value),
+            "string": isinstance(value, str),
+            "boolean": isinstance(value, bool),
+        }
+        if (
+            not isinstance(data_type, str)
+            or data_type not in type_matches
+            or not type_matches[data_type]
+        ):
+            return False, f"Condition {index} has an invalid data_type or value."
+
+    if isinstance(value, bool) and condition_operator not in {
+        "equal_to",
+        "not_equal_to",
+    }:
+        return False, f"Condition {index} uses an ordering operator with a boolean."
+    return True, ""
+
+
+def validate_rule(rule, existing_rules=None):
+    if not isinstance(rule, dict):
+        return False, "Rule must be an object."
+
+    for field in REQUIRED_RULE_FIELDS:
+        value = rule.get(field)
+        if field == "applicability":
+            if not isinstance(value, dict):
+                return False, "Applicability must be an object."
+        elif not isinstance(value, str) or not value.strip():
+            return False, f"Missing or invalid required field: {field}"
+
+    conditions = rule["applicability"].get("conditions")
+    if not isinstance(conditions, list):
+        return False, "Applicability conditions must be a list."
+    for index, condition in enumerate(conditions):
+        valid, message = _validate_condition(condition, index)
+        if not valid:
+            return False, message
+
+    for existing in existing_rules or []:
+        if (
+            isinstance(existing, dict)
+            and existing.get("rule_id") == rule["rule_id"]
+        ):
+            return False, f"Duplicate rule_id: {rule['rule_id']}"
+    return True, "Rule validation successful."
+
+
+def validate_tax_rules(rules):
+    if not isinstance(rules, list):
+        return False, "Tax rules database must be a list."
+
+    seen_ids = set()
+    for index, rule in enumerate(rules):
+        valid, message = validate_rule(rule)
+        if not valid:
+            return False, f"Rule at index {index}: {message}"
+        rule_id = rule["rule_id"]
+        if rule_id in seen_ids:
+            return False, f"Duplicate rule_id: {rule_id}"
+        seen_ids.add(rule_id)
+    return True, "Tax rules database is valid."
+
+
+def load_tax_rules(path=None):
+    file_path = Path(path) if path is not None else TAX_RULES_FILE
+    with file_path.open("r", encoding="utf-8") as file:
+        rules = json.load(file)
+    valid, message = validate_tax_rules(rules)
+    if not valid:
+        raise ValueError(message)
+    return rules
 
 
 # ----------------------------------
@@ -24,48 +145,68 @@ def normalize_country(country):
         "uae": "united arab emirates"
     }
 
-    country = str(country or "").strip().lower()
+    country = str(country or "").strip().casefold()
     return aliases.get(country, country)
 
 
-# ----------------------------------
-# 3. INPUT VALIDATION
-# ----------------------------------
+def _is_gst_vat_rule(rule):
+    tax_type = str(rule.get("tax_type", "")).casefold()
+    return "gst" in tax_type or "vat" in tax_type
+
+
+def _is_corporate_income_tax_rule(rule):
+    category = str(rule.get("category", rule.get("tax_category", "")))
+    tax_type = str(rule.get("tax_type", ""))
+    label = f"{category} {tax_type}".casefold()
+    return (
+        ("corporate" in label or "corporation" in label)
+        and "tax" in label
+    )
+
 
 def validate_company_profile(company):
-    errors = []
-
     if not isinstance(company, dict) or not company:
         return ["Invalid or empty company profile."]
 
     country = normalize_country(company.get("country", ""))
+    if not country:
+        return ["Missing required field: country"]
 
-    required_fields = {
-        "india": [
-            "annual_turnover", "state", "supply_type"
-        ],
-        "singapore": [
-            "annual_turnover", "expected_next_12_months"
-        ],
+    rules = get_country_rules(country)
+    if not rules:
+        return [f"No tax rules found for country: {company.get('country')}"]
+
+    errors = []
+    legacy_required_fields = {
+        "india": ["annual_turnover", "state", "supply_type"],
+        "singapore": ["annual_turnover", "expected_next_12_months"],
         "united kingdom": [
-            "last_12_months", "next_30_days",
-            "overseas_business"
+            "last_12_months",
+            "next_30_days",
+            "overseas_business",
         ],
         "united arab emirates": [
-            "non_resident", "other_party_responsible"
-        ]
+            "non_resident",
+            "other_party_responsible",
+        ],
     }
+    legacy_screening = (
+        country in legacy_required_fields
+        and any(_is_gst_vat_rule(rule) for rule in rules)
+    )
+    fields = list(legacy_required_fields.get(country, [])) if legacy_screening else []
 
-    if country not in required_fields:
-        return ["Unsupported or missing country."]
+    if country == "united arab emirates" and legacy_screening:
+        if str(company.get("non_resident", "")).strip().casefold() == "no":
+            fields.extend(["last_12_months", "next_30_days"])
 
-    fields = required_fields[country]
+    for rule in rules:
+        applicability = rule.get("applicability", {})
+        for condition in applicability.get("conditions", []):
+            if isinstance(condition, dict) and condition.get("field"):
+                fields.append(condition["field"])
 
-    if country == "united arab emirates":
-        if str(company.get("non_resident", "")).strip().lower() == "no":
-            fields = fields + ["last_12_months", "next_30_days"]
-
-    for field in fields:
+    for field in dict.fromkeys(fields):
         if (
             field not in company
             or company[field] is None
@@ -77,87 +218,218 @@ def validate_company_profile(company):
         "india": ["annual_turnover"],
         "singapore": ["annual_turnover", "expected_next_12_months"],
         "united kingdom": ["last_12_months", "next_30_days"],
-        "united arab emirates": ["last_12_months", "next_30_days"]
+        "united arab emirates": ["last_12_months", "next_30_days"],
     }
-
-    for field in numeric_fields[country]:
-        if field in fields and field not in company:
-            continue
-
+    for field in numeric_fields.get(country, []):
         if field in company:
             try:
                 value = float(company[field])
-                if value < 0:
+                if not math.isfinite(value):
+                    errors.append(f"{field} must be a finite number.")
+                elif value < 0:
                     errors.append(f"{field} cannot be negative.")
             except (ValueError, TypeError):
                 errors.append(f"{field} must be a valid number.")
 
     if country == "india":
-        if str(company.get("supply_type", "")).strip().lower() not in [
-            "goods", "services", "both"
-        ]:
-            errors.append(
-                "Invalid supply_type. Use goods, services or both."
-            )
+        if str(company.get("supply_type", "")).strip().casefold() not in {
+            "goods",
+            "services",
+            "both",
+        }:
+            errors.append("Invalid supply_type. Use goods, services or both.")
 
-    yes_no_fields = []
-
-    if country == "united kingdom":
-        yes_no_fields = ["overseas_business"]
-    elif country == "united arab emirates":
-        yes_no_fields = ["non_resident", "other_party_responsible"]
-    elif country == "india":
-        yes_no_fields = [
+    yes_no_fields = {
+        "united kingdom": ["overseas_business"],
+        "united arab emirates": ["non_resident", "other_party_responsible"],
+        "india": [
             "inter_state_supply",
             "ecommerce",
             "reverse_charge",
             "exclusive_goods_supplier",
-            "eligible_for_goods_threshold"
-        ]
-
-    for field in yes_no_fields:
-        if field in company and str(company[field]).strip().lower() not in [
-            "yes", "no"
-        ]:
+            "eligible_for_goods_threshold",
+        ],
+    }
+    for field in yes_no_fields.get(country, []):
+        if field in company and str(company[field]).strip().casefold() not in {
+            "yes",
+            "no",
+        }:
             errors.append(f"{field} must be yes or no.")
 
     return errors
 
-
-# ----------------------------------
-# 4. TAX RULE RETRIEVAL
-# ----------------------------------
-
 def get_country_rules(country):
-
     country = normalize_country(country)
-    rules = load_tax_rules()
-
     return [
-        rule for rule in rules
+        rule for rule in load_tax_rules()
         if normalize_country(rule.get("country")) == country
     ]
 
 
 def get_rule_by_id(rule_id):
-
-    rules = load_tax_rules()
-
-    for rule in rules:
+    for rule in load_tax_rules():
         if rule.get("rule_id") == rule_id:
             return rule
-
     return None
 
 
 def get_rules_by_tax_type(tax_type):
-
-    rules = load_tax_rules()
-
+    tax_type = str(tax_type or "").strip().casefold()
     return [
-        rule for rule in rules
-        if rule.get("tax_type", "").lower() == tax_type.lower()
+        rule for rule in load_tax_rules()
+        if rule.get("tax_type", "").strip().casefold() == tax_type
     ]
+
+
+def get_rules_by_country_and_tax_type(country, tax_type):
+    country = normalize_country(country)
+    tax_type = str(tax_type or "").strip().casefold()
+    return [
+        rule
+        for rule in load_tax_rules()
+        if normalize_country(rule.get("country")) == country
+        and rule.get("tax_type", "").strip().casefold() == tax_type
+    ]
+
+
+def get_available_countries():
+    return sorted({rule["country"] for rule in load_tax_rules()})
+
+
+def get_available_tax_types():
+    return sorted({rule["tax_type"] for rule in load_tax_rules()})
+
+
+def _compare_condition_value(actual, expected, condition_operator):
+    if _is_number(expected):
+        if not _is_number(actual) and not isinstance(actual, str):
+            raise TypeError("Expected a numeric profile value.")
+        try:
+            actual = float(actual)
+            expected = float(expected)
+        except (ValueError, TypeError, OverflowError) as error:
+            raise TypeError("Expected a numeric profile value.") from error
+        if not math.isfinite(actual) or not math.isfinite(expected):
+            raise ValueError("Numeric values must be finite.")
+    elif isinstance(expected, bool):
+        if not isinstance(actual, bool):
+            raise TypeError("Expected a boolean profile value.")
+    elif not isinstance(actual, str):
+        raise TypeError("Expected a string profile value.")
+
+    return SUPPORTED_OPERATORS[condition_operator](actual, expected)
+
+
+def evaluate_rule(rule, company):
+    result = {
+        "rule_id": rule.get("rule_id") if isinstance(rule, dict) else None,
+        "rule_name": rule.get("rule_name") if isinstance(rule, dict) else None,
+        "status": "Further assessment required",
+        "conditions": [],
+        "reasons": [],
+        "needs_review": [],
+    }
+
+    valid, message = validate_rule(rule)
+    if not valid:
+        result["needs_review"].append(message)
+        return result
+    if not isinstance(company, dict):
+        result["needs_review"].append("Company profile must be an object.")
+        return result
+
+    conditions = rule["applicability"]["conditions"]
+    descriptive_conditions = []
+    for condition in conditions:
+        if isinstance(condition, str):
+            descriptive_conditions.append(condition)
+            continue
+
+        field = condition["field"]
+        if field not in company or company[field] is None or company[field] == "":
+            result["conditions"].append({
+                "field": field,
+                "operator": condition["operator"],
+                "expected": condition["value"],
+                "actual": None,
+                "matched": None,
+            })
+            result["needs_review"].append(
+                f"Missing required company profile field: {field}"
+            )
+            continue
+
+        actual = company[field]
+        try:
+            matched = _compare_condition_value(
+                actual,
+                condition["value"],
+                condition["operator"],
+            )
+        except (TypeError, ValueError, OverflowError) as error:
+            result["conditions"].append({
+                "field": field,
+                "operator": condition["operator"],
+                "expected": condition["value"],
+                "actual": actual,
+                "matched": None,
+            })
+            result["needs_review"].append(f"{field}: {error}")
+            continue
+
+        result["conditions"].append({
+            "field": field,
+            "operator": condition["operator"],
+            "expected": condition["value"],
+            "actual": actual,
+            "matched": matched,
+        })
+
+    if descriptive_conditions:
+        result["reasons"].extend(descriptive_conditions)
+        result["needs_review"].append(
+            "Descriptive applicability conditions require human assessment."
+        )
+    elif not conditions:
+        result["needs_review"].append(
+            "The rule has no applicability conditions to evaluate."
+        )
+    elif result["needs_review"]:
+        pass
+    elif all(condition["matched"] for condition in result["conditions"]):
+        result["status"] = "Potentially applicable"
+    else:
+        result["status"] = "Not triggered"
+
+    return result
+
+
+def _summarize_rule_assessments(assessments):
+    statuses = [assessment["status"] for assessment in assessments]
+    reasons = [
+        reason
+        for assessment in assessments
+        for reason in assessment["reasons"]
+    ]
+    needs_review = [
+        item
+        for assessment in assessments
+        for item in assessment["needs_review"]
+    ]
+
+    if "Potentially applicable" in statuses:
+        status = "Potentially applicable - verify registration requirement"
+    elif "Further assessment required" in statuses:
+        status = "Further assessment required"
+    else:
+        status = "No configured condition triggered"
+
+    return {
+        "status": status,
+        "reasons": reasons,
+        "needs_review": needs_review,
+    }
 
 
 # ----------------------------------
@@ -347,30 +619,18 @@ def make_assessment(threshold, reasons, needs_review):
 # ----------------------------------
 
 def get_compliance_result(company):
-
     rules = get_country_rules(company.get("country", ""))
-
     results = []
-
     for rule in rules:
-        results.append({
-            "rule_id": rule["rule_id"],
-            "rule_name": rule["rule_name"],
-            "conditions": rule["applicability"]["conditions"],
-            "deadline": rule["filing_deadline"],
-            "source": rule["official_source_url"],
-            "last_verified": rule["last_verified"]
-        })
-
+        result = dict(rule)
+        result["conditions"] = rule["applicability"]["conditions"]
+        result["deadline"] = rule["filing_deadline"]
+        result["source"] = rule["official_source_url"]
+        results.append(result)
     return results
 
 
-# ----------------------------------
-# 11. MAIN INTEGRATION FUNCTION
-# ----------------------------------
-
 def process_company(company):
-
     if not isinstance(company, dict) or not company:
         return {"error": "Company details missing or invalid."}
 
@@ -385,32 +645,62 @@ def process_company(company):
         }
 
     country = normalize_country(company.get("country"))
+    matching_rules = get_country_rules(country)
+    rule_assessments = []
+    for rule in matching_rules:
+        result = evaluate_rule(rule, company)
+        result["tax_type"] = rule["tax_type"]
+        result["is_corporate_tax"] = _is_corporate_income_tax_rule(rule)
+        rule_assessments.append(result)
 
-    if country == "india":
-        assessment = check_india_gst(company)
-
-    elif country == "singapore":
-        assessment = check_singapore_gst(company)
-
-    elif country == "united kingdom":
-        assessment = check_uk_vat(company)
-
-    elif country == "united arab emirates":
-        assessment = check_uae_vat(company)
-
+    legacy_screeners = {
+        "india": check_india_gst,
+        "singapore": check_singapore_gst,
+        "united kingdom": check_uk_vat,
+        "united arab emirates": check_uae_vat,
+    }
+    legacy_gst_vat_rules = [
+        rule
+        for rule in matching_rules
+        if _is_gst_vat_rule(rule)
+        and all(
+            isinstance(condition, str)
+            for condition in rule["applicability"]["conditions"]
+        )
+    ]
+    if country in legacy_screeners and legacy_gst_vat_rules:
+        assessment = legacy_screeners[country](company)
     else:
-        return {"error": "Unsupported country."}
+        non_corporate_assessments = [
+            item
+            for item in rule_assessments
+            if not item["is_corporate_tax"]
+        ]
+        if non_corporate_assessments:
+            assessment = _summarize_rule_assessments(
+                non_corporate_assessments
+            )
+        else:
+            assessment = {
+                "status": "Further assessment required",
+                "reasons": [],
+                "needs_review": [
+                    "Corporate income tax rules are informational; "
+                    "tax liability is not calculated."
+                ],
+            }
 
     rules = get_compliance_result(company)
-
     return {
         "company_id": company.get("company_id"),
         "country": company.get("country"),
         "status": assessment["status"],
         "assessment": assessment,
         "rules": rules,
+        "rule_assessments": rule_assessments,
         "message": (
-            "Preliminary screening only. "
-            "Verify applicable tax requirements with official sources."
+            "Preliminary tax rule screening only. "
+            "No tax payable calculation is performed; verify applicable "
+            "requirements with official sources."
         )
     }
